@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  BLOCKED
+}
+
+enum EntryType {
+  DEBIT
+  CREDIT
+}
+
+enum TransactionType {
+  TOPUP
+  TRANSFER
+  WITHDRAW
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+// USER
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  wallets   Wallet[]
+}
+
+// WALLET
+model Wallet {
+  id        String       @id @default(uuid())
+  userId    String
+  currency  String
+  balance   Decimal      @default(0) @db.Decimal(18, 2)
+  status    WalletStatus @default(ACTIVE)
+  version   Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  user      User         @relation(fields: [userId], references: [id])
+  ledgers   Ledger[]
+
+  @@index([userId])
+}
+
+// TRANSACTION
+model Transaction {
+  id          String            @id @default(uuid())
+  referenceId String            @unique
+  type        TransactionType
+  status      TransactionStatus
+  amount      Decimal           @db.Decimal(18, 2)
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  ledgers Ledger[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// LEDGER SOURCE OF THE TRUTH
+model Ledger {
+  id            String      @id @default(uuid())
+  entryType     EntryType
+  amount        Decimal     @db.Decimal(18, 2)
+  walletId      String
+  transactionId String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  wallet        Wallet      @relation(fields: [walletId], references: [id])
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
+}
